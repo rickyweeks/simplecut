@@ -2318,3 +2318,102 @@ input[type='color'] {
   background: #3b2a5e;
   color: #d9c7ff;
 }
+
+/* --------------------------------------------- Transcribe, subtitles, right-click menus */
+
+.context-menu {
+  position: fixed;
+  z-index: 200;
+  min-width: 190px;
+  padding: 4px;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+.context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px 0 6px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.context-menu button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.context-menu button:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+.context-menu .icon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  color: var(--text-2);
+}
+
+/* A transcript is saved next to this file. */
+.bin-cc {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.75);
+  color: var(--accent-strong);
+  font: 700 9.5px var(--mono);
+  letter-spacing: 0.04em;
+}
+
+.model-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 12px 0 4px;
+}
+.model-picker .label {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.model-picker .note {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.transcribe-list li {
+  align-items: flex-start;
+}
+.transcribe-list li > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.progress.slim {
+  height: 4px;
+  margin: 6px 0 2px;
+}
+.error-text {
+  color: #ffadb5;
+}
+.btn.small {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

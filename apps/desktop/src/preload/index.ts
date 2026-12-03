@@ -51,9 +51,10 @@ const api: ScutApi = {
   },
 
   captions: {
-    modelStatus: () => ipcRenderer.invoke(IPC.captionsStatus),
-    downloadModel: () => ipcRenderer.invoke(IPC.captionsDownload),
+    modelStatus: (model) => ipcRenderer.invoke(IPC.captionsStatus, model),
+    downloadModel: (model) => ipcRenderer.invoke(IPC.captionsDownload, model),
     transcribe: (req) => ipcRenderer.invoke(IPC.captionsTranscribe, req),
+    transcribeFile: (req) => ipcRenderer.invoke(IPC.captionsTranscribeFile, req),
     cancel: () => ipcRenderer.invoke(IPC.captionsCancel),
     onProgress: (listener) => listen(IPC.captionsProgress, listener),
   },
@@ -69,6 +70,7 @@ const api: ScutApi = {
 
   shell: {
     showItemInFolder: (path) => ipcRenderer.send(IPC.shellShowItem, path),
+    openTranscript: (path) => ipcRenderer.send(IPC.shellOpenTranscript, path),
   },
 
   app: {

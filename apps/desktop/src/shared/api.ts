@@ -2,7 +2,7 @@
  * The contract between the Electron main process and the UI (exposed as `window.scut`).
  * Types only, shared by main, preload and renderer.
  */
-import type { BeatAnalysis, CaptionWord, CubeLut, DuckRegion, MediaAssetEvent, MediaInfo, MediaItem, ProjectDoc, Range, SilenceSettings, VideoEncoderId } from '@simplecut/core';
+import type { BeatAnalysis, CaptionWord, CubeLut, DuckRegion, MediaAssetEvent, MediaInfo, MediaItem, ProjectDoc, Range, SilenceSettings, SpeechModelId, VideoEncoderId } from '@simplecut/core';
 
 export interface ThumbnailMeta {
   intervalSec: number;
@@ -60,6 +60,7 @@ export interface SilenceRequest {
 }
 
 export interface CaptionModelStatus {
+  model: SpeechModelId;
   ready: boolean;
   /** Download size of the speech model. */
   sizeBytes: number;
@@ -74,6 +75,24 @@ export interface CaptionProgress {
 export interface TranscribeRequest {
   doc: ProjectDoc;
   range: Range;
+  /** Which speech model (default: Standard). */
+  model?: SpeechModelId;
+}
+
+/** Transcribe one media file; the transcript is saved next to it. */
+export interface TranscribeFileRequest {
+  path: string;
+  /** For progress. */
+  durationSec: number;
+  model?: SpeechModelId;
+}
+
+export interface TranscribeFileResult {
+  /** Where the files were saved (absent when no speech was found and nothing was written). */
+  srtPath?: string;
+  txtPath?: string;
+  captions: number;
+  words: number;
 }
 
 export interface LoudnessRequest {
@@ -169,11 +188,13 @@ export interface ScutApi {
   };
 
   captions: {
-    modelStatus(): Promise<CaptionModelStatus>;
-    /** Downloads the speech model (once, checksum-verified). */
-    downloadModel(): Promise<void>;
+    modelStatus(model?: SpeechModelId): Promise<CaptionModelStatus>;
+    /** Downloads a speech model (once, checksum-verified). */
+    downloadModel(model?: SpeechModelId): Promise<void>;
     /** The timeline's speech as timed words. */
     transcribe(req: TranscribeRequest): Promise<CaptionWord[]>;
+    /** Transcribes a media file and saves <name>.srt and <name>.transcript.txt next to it. */
+    transcribeFile(req: TranscribeFileRequest): Promise<TranscribeFileResult>;
     cancel(): Promise<void>;
     onProgress(listener: (e: CaptionProgress) => void): () => void;
   };
@@ -191,6 +212,8 @@ export interface ScutApi {
 
   shell: {
     showItemInFolder(path: string): void;
+    /** Opens a transcript (.txt or .srt only) in the default app, e.g. Notepad. */
+    openTranscript(path: string): void;
   };
 
   app: {
@@ -234,6 +257,7 @@ export const IPC = {
   captionsStatus: 'captions:status',
   captionsDownload: 'captions:download',
   captionsTranscribe: 'captions:transcribe',
+  captionsTranscribeFile: 'captions:transcribe-file',
   captionsCancel: 'captions:cancel',
   captionsProgress: 'captions:progress',
   exportFrame: 'export:frame',
@@ -243,6 +267,7 @@ export const IPC = {
   exportCancel: 'export:cancel',
   exportProgress: 'export:progress',
   shellShowItem: 'shell:show-item',
+  shellOpenTranscript: 'shell:open-transcript',
   appSetTitle: 'app:set-title',
   appCloseRequest: 'app:close-request',
   appConfirmClose: 'app:confirm-close',

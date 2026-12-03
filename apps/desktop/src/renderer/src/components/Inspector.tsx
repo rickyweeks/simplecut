@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { FolderSearch, History, PanelRightClose, PanelRightOpen, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { FileText, FolderSearch, History, PanelRightClose, PanelRightOpen, SlidersHorizontal, Trash2 } from 'lucide-react';
 import {
   FORMATS,
   FRAME_RATES,
@@ -12,8 +12,10 @@ import {
   isLinked,
   proxyReasons,
   reframeForFormat,
+  stem,
   timelineDuration,
   trackLabel,
+  transcriptPaths,
   updateMarker,
   type FormatPreset,
   type FrameRate,
@@ -21,6 +23,7 @@ import {
   type Timeline,
 } from '@simplecut/core';
 import * as edit from '../actions/edit';
+import { openTranscribe, useTranscripts } from '../actions/transcribe';
 import { api } from '../lib/api';
 import { useAssets } from '../state/assets';
 import { getDoc, getTimeline, useProject } from '../state/project';
@@ -275,6 +278,7 @@ function ClipActions({ linked, onOpen, path }: { linked: boolean; onOpen?: () =>
 function MediaProps({ m }: { m: MediaItem }) {
   const assets = useAssets((s) => s.byPath[m.path]);
   const offline = useAssets((s) => !!s.offline[m.id]);
+  const transcribed = useTranscripts((s) => !!s.has[m.path]);
   const reasons = proxyReasons(m);
   const reasonText: Record<string, string> = {
     vfr: 'variable frame rate (phone footage) — conformed for exact frames',
@@ -297,6 +301,7 @@ function MediaProps({ m }: { m: MediaItem }) {
       <Field label="Location">
         <div className="path">{m.path}</div>
       </Field>
+      {m.hasAudio && <Field label="Transcript" value={transcribed ? `${stem(m.path)}.srt + .transcript.txt` : 'Not yet'} />}
       <div className="actions">
         <button type="button" className="btn" onClick={() => useSource.getState().load(m.id)}>
           Open in Source
@@ -305,6 +310,18 @@ function MediaProps({ m }: { m: MediaItem }) {
           <FolderSearch size={13} /> Show file
         </button>
       </div>
+      {m.hasAudio && (
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => void openTranscribe([m.id])} disabled={offline} data-testid="media-transcribe" data-tip="Write down what's said, on this PC: saves a .srt and a .transcript.txt next to the file">
+            <FileText size={13} /> {transcribed ? 'Transcribe again' : 'Transcribe'}
+          </button>
+          {transcribed && (
+            <button type="button" className="btn ghost" onClick={() => api.shell.openTranscript(transcriptPaths(m.path).txt)} data-testid="media-open-transcript">
+              Open transcript
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

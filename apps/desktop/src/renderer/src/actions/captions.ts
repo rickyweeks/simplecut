@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { addCaptions, applyCaptionStyle, groupWords, markedRange, timelineDuration } from '@simplecut/core';
+import { addCaptions, applyCaptionStyle, groupWords, markedRange, timelineDuration, type SpeechModelId } from '@simplecut/core';
 import { api } from '../lib/api';
 import { getDoc, getTimeline, useProject } from '../state/project';
 import { useUi } from '../state/ui';
@@ -32,21 +32,34 @@ function listen(): void {
   });
 }
 
-/** Opens the captions dialog and checks whether the speech model is there. */
+const chosenModel = () => useUi.getState().prefs.speechModel;
+
+/** Opens the captions dialog and checks whether the chosen speech model is there. */
 export async function openCaptions(): Promise<void> {
   listen();
   useUi.getState().set({ dialog: 'captions' });
   const busy = ['downloading', 'audio', 'transcribe'].includes(useCaptionJob.getState().stage);
   if (busy) return;
+  await checkModel();
+}
+
+async function checkModel(): Promise<void> {
   set({ stage: 'checking', message: null, fraction: null });
-  const s = await api.captions.modelStatus();
+  const s = await api.captions.modelStatus(chosenModel());
   set({ stage: s.ready ? 'ready' : 'needsModel', modelBytes: s.sizeBytes });
+}
+
+/** Standard or High accuracy (shared by auto captions and Transcribe; remembered). */
+export function setSpeechModel(model: SpeechModelId): void {
+  useUi.getState().setPrefs({ speechModel: model });
+  const stage = useCaptionJob.getState().stage;
+  if (useUi.getState().dialog === 'captions' && !['downloading', 'audio', 'transcribe'].includes(stage)) void checkModel();
 }
 
 export async function downloadModel(): Promise<void> {
   set({ stage: 'downloading', fraction: 0, message: null });
   try {
-    await api.captions.downloadModel();
+    await api.captions.downloadModel(chosenModel());
     set({ stage: 'ready', fraction: null });
   } catch (e) {
     const msg = errText(e);
@@ -67,7 +80,7 @@ export async function createCaptions(): Promise<void> {
   if (range.end <= range.start) return set({ stage: 'error', message: 'The timeline is empty.' });
   set({ stage: 'audio', fraction: 0, message: null });
   try {
-    const words = await api.captions.transcribe({ doc, range });
+    const words = await api.captions.transcribe({ doc, range, model: chosenModel() });
     const caps = groupWords(words);
     if (!caps.length) {
       set({ stage: 'error', message: 'No speech was found. Captions need spoken words on the timeline (the music track is skipped).' });

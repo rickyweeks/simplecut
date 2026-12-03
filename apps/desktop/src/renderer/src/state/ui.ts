@@ -1,9 +1,9 @@
 import { create } from 'zustand';
-import type { Clip, Frame, Id, Range, SilenceSettings, Timeline } from '@simplecut/core';
+import { DEFAULT_SPEECH_MODEL, type Clip, type Frame, type Id, type Range, type SilenceSettings, type SpeechModelId, type Timeline } from '@simplecut/core';
 
 export type Tool = 'select' | 'razor' | 'text';
 export type PanelId = 'bin' | 'source' | 'program' | 'timeline';
-export type DialogId = 'export' | 'settings' | 'relink' | 'recovery' | 'pasteAttributes' | 'captions' | null;
+export type DialogId = 'export' | 'settings' | 'relink' | 'recovery' | 'pasteAttributes' | 'captions' | 'transcribe' | null;
 
 /** Pauses found by Remove Silences, shown on the timeline for review before cutting. */
 export interface SilenceReview {
@@ -34,6 +34,8 @@ export interface Prefs {
   tipsSeen: boolean;
   /** Finished (or skipped) the first-launch tutorial. */
   tutorialDone: boolean;
+  /** Speech model for auto captions and Transcribe (Standard or High accuracy). */
+  speechModel: SpeechModelId;
 }
 
 export interface Toast {
@@ -72,7 +74,7 @@ interface UiState {
 }
 
 const PREFS_KEY = 'simplecut.prefs';
-const defaultPrefs: Prefs = { rippleDelete: true, encoder: 'auto', playbackScale: 1, tipsSeen: false, tutorialDone: false };
+const defaultPrefs: Prefs = { rippleDelete: true, encoder: 'auto', playbackScale: 1, tipsSeen: false, tutorialDone: false, speechModel: DEFAULT_SPEECH_MODEL };
 
 function loadPrefs(): Prefs {
   try {

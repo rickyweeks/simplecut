@@ -25,12 +25,28 @@ export interface Caption {
 }
 
 /**
+ * Whisper copies the writing style of its starting prompt. Without one, the High accuracy
+ * model (small.en) can write a whole talk in lower case with no punctuation, and captions and
+ * transcript paragraphs break at sentence ends. With it, both models punctuate, and base.en
+ * stops writing "You" over silence.
+ */
+export const WHISPER_STYLE_PROMPT = "Hello, and welcome. Today, we're going to talk about it.";
+
+/**
  * whisper-cli arguments: English, full JSON with token-level DTW timestamps. (Segment and
  * token offsets are unreliable after silence; DTW times track the actual speech. DTW needs
  * flash attention off.)
  */
 export function whisperArgs(modelPath: string, wavPath: string, outBase: string, threads: number, dtwModel = 'base.en'): string[] {
-  return ['-m', modelPath, '-f', wavPath, '-l', 'en', '-ojf', '-dtw', dtwModel, '-nfa', '-of', outBase, '-t', String(Math.max(1, threads)), '-pp', '-np'];
+  return ['-m', modelPath, '-f', wavPath, '-l', 'en', '-ojf', '-dtw', dtwModel, '-nfa', '--prompt', WHISPER_STYLE_PROMPT, '-of', outBase, '-t', String(Math.max(1, threads)), '-pp', '-np'];
+}
+
+/**
+ * FFmpeg arguments that pull a media file's (first) sound track out as 16 kHz mono WAV for
+ * whisper, with -progress on stdout.
+ */
+export function speechFromFileArgs(inputPath: string, wavPath: string): string[] {
+  return ['-hide_banner', '-y', '-loglevel', 'error', '-nostdin', '-progress', 'pipe:1', '-nostats', '-i', inputPath, '-map', '0:a:0', '-vn', '-sn', '-dn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wavPath];
 }
 
 interface WhisperToken {
@@ -193,31 +209,4 @@ export const captionStyleOf = (tl: Timeline): string | null => {
   const p = first?.text?.preset;
   return p?.startsWith('caption:') ? p.slice(8) : null;
 };
-
-const srtTime = (sec: number) => {
-  const ms = Math.max(0, Math.round(sec * 1000));
-  const h = Math.floor(ms / 3600000);
-  const m = Math.floor((ms % 3600000) / 60000);
-  const s = Math.floor((ms % 60000) / 1000);
-  const pad = (n: number, w = 2) => String(n).padStart(w, '0');
-  return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms % 1000, 3)}`;
-};
-
-/** The captions track as SubRip (.srt), relative to `from` (e.g. the export In point). */
-export function captionsToSrt(tl: Timeline, range?: Range): string {
-  const track = captionsTrack(tl);
-  if (!track) return '';
-  const fps = tl.settings.fps;
-  const from = range?.start ?? 0;
-  const to = range?.end ?? Number.POSITIVE_INFINITY;
-  const lines: string[] = [];
-  let n = 0;
-  for (const c of clipsOnTrack(tl, track.id)) {
-    if (!c.text?.content.trim() || c.start + c.duration <= from || c.start >= to) continue;
-    const s = Math.max(c.start, from) - from;
-    const e = Math.min(c.start + c.duration, to) - from;
-    lines.push(String(++n), `${srtTime(s / fps)} --> ${srtTime(e / fps)}`, c.text.content.trim(), '');
-  }
-  return lines.join('\r\n');
-}
 

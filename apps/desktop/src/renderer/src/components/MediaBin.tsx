@@ -1,13 +1,15 @@
-import { memo, useState } from 'react';
-import { AudioLines, Film, FolderInput, Image as ImageIcon, Import } from 'lucide-react';
-import { formatDuration, needsProxy, type MediaItem } from '@simplecut/core';
+import { memo, useEffect, useState } from 'react';
+import { AudioLines, FileText, Film, FolderInput, FolderSearch, Image as ImageIcon, Import, MonitorPlay } from 'lucide-react';
+import { formatDuration, needsProxy, transcriptPaths, type MediaItem } from '@simplecut/core';
 import { importDialog, importPaths } from '../actions/project';
+import { openTranscribe, refreshTranscripts, useTranscripts } from '../actions/transcribe';
 import { api, beginDrag, endDrag } from '../lib/api';
 import { useAssets, type MediaAssets } from '../state/assets';
-import { useProject } from '../state/project';
+import { getDoc, useProject } from '../state/project';
 import { useSource } from '../state/source';
 import { useUi } from '../state/ui';
 import { IconButton } from './common';
+import { openContextMenu } from './ContextMenu';
 import { TitlesGrid, TransitionsList } from './Library';
 
 export function osFilePaths(e: React.DragEvent): string[] {
@@ -23,6 +25,16 @@ export function MediaBin() {
   const [tab, setTab] = useState<'media' | 'titles' | 'transitions'>('media');
   // Reversed copies are made by SimpleCut and belong to their clips, not the bin.
   const items = Object.values(media).filter((m) => !m.derived);
+  const paths = items.map((m) => m.path).join('\n');
+
+  // Which files have a transcript beside them: checked on import, and again when the window
+  // comes back (a .srt may have been made or edited outside SimpleCut).
+  useEffect(() => {
+    const check = () => void refreshTranscripts(paths ? paths.split('\n') : []);
+    check();
+    window.addEventListener('focus', check);
+    return () => window.removeEventListener('focus', check);
+  }, [paths]);
 
   return (
     <section
@@ -94,10 +106,39 @@ function BinItemHost({ media }: { media: MediaItem }) {
   const offline = useAssets((s) => !!s.offline[media.id]);
   const selected = useUi((s) => s.selection.mediaIds.includes(media.id));
   const inSource = useSource((s) => s.mediaId === media.id);
-  return <BinItem media={media} assets={assets} offline={offline} selected={selected || inSource} />;
+  const transcribed = useTranscripts((s) => !!s.has[media.path]);
+  return <BinItem media={media} assets={assets} offline={offline} selected={selected || inSource} transcribed={transcribed} />;
 }
 
-const BinItem = memo(function BinItem({ media, assets, offline, selected }: { media: MediaItem; assets?: MediaAssets; offline: boolean; selected: boolean }) {
+/** Right-click on a bin item: acts on the selection when the item is part of it, else on the item. */
+function binMenu(e: React.MouseEvent, media: MediaItem, offline: boolean, transcribed: boolean): void {
+  const ui = useUi.getState();
+  const ids = ui.selection.mediaIds.includes(media.id) ? ui.selection.mediaIds : [media.id];
+  if (ids !== ui.selection.mediaIds) ui.select({ mediaIds: ids });
+  const all = getDoc().media;
+  const withSound = ids.filter((id) => all[id]?.hasAudio && !all[id]?.derived);
+  const many = ids.length > 1;
+  const has = useTranscripts.getState().has;
+  const allDone = withSound.length > 0 && withSound.every((id) => has[all[id]!.path]);
+  openContextMenu(e, [
+    {
+      label: `${allDone ? 'Transcribe again' : 'Transcribe'}${many ? ` ${withSound.length} files` : ''}…`,
+      icon: <FileText size={14} />,
+      onSelect: () => void openTranscribe(withSound),
+      disabled: offline || !withSound.length,
+      testId: 'menu-transcribe',
+    },
+    ...(!many && transcribed ? [{ label: 'Open transcript', icon: <FileText size={14} />, onSelect: () => api.shell.openTranscript(transcriptPaths(media.path).txt), testId: 'menu-open-transcript' }] : []),
+    ...(!many
+      ? [
+          { label: 'Open in Source', icon: <MonitorPlay size={14} />, onSelect: () => useSource.getState().load(media.id), disabled: offline },
+          { label: 'Show file', icon: <FolderSearch size={14} />, onSelect: () => api.shell.showItemInFolder(media.path) },
+        ]
+      : []),
+  ]);
+}
+
+const BinItem = memo(function BinItem({ media, assets, offline, selected, transcribed }: { media: MediaItem; assets?: MediaAssets; offline: boolean; selected: boolean; transcribed: boolean }) {
   const proxy = assets?.proxy;
   const optimizing = !offline && (needsProxy(media) || assets?.originalUnplayable) && proxy?.state !== 'ready' && proxy?.state !== 'failed';
   const KindIcon = media.kind === 'audio' ? AudioLines : media.kind === 'image' ? ImageIcon : Film;
@@ -118,6 +159,7 @@ const BinItem = memo(function BinItem({ media, assets, offline, selected }: { me
         useSource.getState().load(media.id);
         useUi.getState().set({ focus: 'source' });
       }}
+      onContextMenu={(e) => binMenu(e, media, offline, transcribed)}
       onDragStart={(e) => beginDrag(e, { mediaId: media.id, inSec: 0, outSec: null, video: true, audio: true })}
       onDragEnd={endDrag}
     >
@@ -127,6 +169,11 @@ const BinItem = memo(function BinItem({ media, assets, offline, selected }: { me
           <KindIcon size={12} />
         </div>
         {media.kind !== 'image' && <div className="bin-duration">{formatDuration(media.durationSec)}</div>}
+        {transcribed && (
+          <div className="bin-cc" data-tip="Transcribed: its .srt and .transcript.txt are next to the file" data-testid="bin-cc">
+            CC
+          </div>
+        )}
         {optimizing && (
           <div className="bin-status" data-tip="Making a lightweight copy for smooth editing. Your export always uses the original.">
             Optimizing for editing {Math.round((proxy?.progress ?? 0) * 100)}%

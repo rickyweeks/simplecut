@@ -52,7 +52,8 @@ dissolves, dips, slides and titles against the preview's math, and measure expor
 crossfades, ducking and loudness. The Phase 3/4 ones check a color grade (with an imported LUT)
 against the core color math, picture-in-picture placement and rounded corners, smooth zoom, 2×
 speed frame by frame and its pitch, reverse, thumbnail grabs, MP3 export, silence detection, and
-real auto captions with whisper.cpp.
+real auto captions with whisper.cpp, and Transcribe on a video with an accented, spaced file name
+(its `.srt` and paragraph `.transcript.txt`, then its subtitles lined up with a cut).
 
 The caption tests need the speech model in `apps/desktop/.models/` (git-ignored; they are skipped
 without it):
@@ -72,7 +73,11 @@ typed and dragged on the picture, the volume line, noise reduction, loudness, an
 contains all of it), and Phases 3/4 (the first-launch tutorial, removing pauses, auto captions
 including the model prompt, picture-in-picture moved and resized on the picture, a color look,
 Paste Attributes, speed, reverse, a thumbnail grab, Shorts mode with a vertical export plus .srt,
-and an MP3 export). The Phase 3/4 test makes its talking clip with Windows' built-in voice.
+and an MP3 export), and Transcribe (right-click → Transcribe with the model prompts, the `.srt`
+and `.transcript.txt` beside the video, then Turn on subtitles after Remove pauses, checked
+against an independent Auto captions pass of the edited timeline, plus On/Off, Re-sync after a
+ripple delete, the `.txt` export and Open transcript). The Phase 3/4 and Transcribe tests make
+their talking clips with Windows' built-in voice.
 
 The end-to-end tests drive the real Electron app with Playwright (only native file dialogs are
 stubbed) and write screenshots to `apps/desktop/e2e-output/`. The acceptance test imports media,
@@ -123,8 +128,18 @@ choose the folder, registers `.scut` files).
 13. **YouTube extras** (Inspector, with nothing selected): **Auto captions** (runs on your PC;
     the first time it downloads a 141 MB speech model after asking), **Make it a Short** (9:16),
     **Copy chapters** from markers ticked as chapters, and **Save frame** for a thumbnail
-    (`Ctrl+Shift+E`).
-14. **Export**: the big **Export for YouTube** button (`Ctrl+M`). Pick YouTube, 4K, 1080p, Shorts,
+    (`Ctrl+Shift+E`). **.srt** and **.txt** save the captions as subtitles or as a readable
+    transcript.
+14. **Transcribe & subtitles**: right-click a video in the Media bin → **Transcribe…** (or the
+    **Transcribe** button in the Inspector). SimpleCut writes down what's said and saves
+    `<name>.srt` and `<name>.transcript.txt` next to the video; a **CC** badge marks transcribed
+    files. Edit as usual, then **Turn on subtitles** (Inspector, with nothing selected): each
+    file's subtitles are lined up with your edit — trimmed parts dropped, jump cuts, moved clips
+    and speed changes followed. After more editing, press **Re-sync**; **On/Off** shows or hides
+    them. Fixes you make to a `.srt` in Notepad are kept the next time you re-sync. Pick
+    **Standard** or **High accuracy** (a 465 MB model, about 3× slower, better with accents and noise)
+    in the Transcribe and Auto captions dialogs.
+15. **Export**: the big **Export for YouTube** button (`Ctrl+M`). Pick YouTube, 4K, 1080p, Shorts,
     MP3 or WAV; captions are saved as an `.srt` next to the video.
 
 A short tutorial walks you through the basics the first time you open SimpleCut (Settings →
@@ -147,7 +162,8 @@ simplecut/
 │  │                         ducking, loudness, noise reduction)
 │  ├─ src/text/              title presets, styles and animations
 │  ├─ src/color/             color grades baked into one 3D LUT, .cube parsing, Auto Color
-│  ├─ src/captions/          whisper output → timed words → captions, styles, .srt
+│  ├─ src/captions/          whisper output → timed words → captions, styles, .srt read/write,
+│  │                         transcripts, subtitles lined up with the edit, speech models
 │  ├─ src/history.ts         unlimited undo/redo
 │  ├─ src/project/           .scut read/write, portable paths, project document helpers
 │  ├─ src/media/             ffprobe parsing + VFR detection, proxy rules, waveform/thumbnail
@@ -229,9 +245,18 @@ platform interfaces with its own storage, FFmpeg and preview.
   the export uses `setpts` + `fps` (and pitch-keeping `atempo`) and the preview seeks to the very
   frame that picks. Reverse makes a reversed copy of just the part a clip uses (in short chunks,
   so memory stays bounded) and plays that forwards.
-- **Captions run locally.** whisper.cpp (shipped, 12 MB) with the English base model (downloaded
-  once, checksum-verified). Word times come from whisper's token-level DTW timestamps (its segment
-  times drift after pauses); the speech is the mix without the music track.
+- **Captions run locally.** whisper.cpp (shipped, 12 MB) with an English model: Standard
+  (`base.en`, 141 MB) or High accuracy (`small.en`, 465 MB), each downloaded once after asking
+  and checksum-verified. Word times come from whisper's token-level DTW timestamps (its segment
+  times drift after pauses); the speech is the mix without the music track. A short punctuated
+  starting prompt keeps both models writing sentences (`small.en` otherwise can drop all
+  punctuation and capitals, and captions break at sentence ends).
+- **Subtitles come from the source files, not the timeline.** Transcribe writes a file's words
+  once, in the file's own time, to a plain `.srt` beside it (so it can be fixed in any text editor
+  and reused by other projects). Turn on subtitles maps each line through every audible clip that
+  plays it (source In, speed, position), keeps a line cut by an edit when at least half of it or
+  0.8 s is heard, and joins the two halves of a line split by a jump cut. Re-sync is instant
+  because nothing is transcribed again.
 - **Windows paths.** FFmpeg is spawned without a shell (arguments go through `CreateProcessW` as
   UTF-16), so spaces, non-ASCII names and long paths work; the tests use such paths on purpose.
   Project saves are atomic (temp file + rename).
@@ -260,7 +285,8 @@ Older projects (versions 1 and 2) open and are upgraded on the next save.
 - Proxies, waveforms, thumbnails, detected beats, noise-reduced audio, reversed copies:
   `%APPDATA%\SimpleCut\media-cache` (safe to delete; reversed clips are remade from the original
   if their copy is gone)
-- The captions speech model: `%APPDATA%\SimpleCut\models`
+- The speech models: `%APPDATA%\SimpleCut\models`
+- Transcripts: `<name>.srt` and `<name>.transcript.txt` next to each transcribed video
 - Crash-recovery autosaves (every 60 s while there are unsaved changes): `%APPDATA%\SimpleCut\recovery`
 
 Set `SIMPLECUT_USER_DATA` to use another folder (used by the tests; also works as a portable mode).
@@ -325,15 +351,19 @@ Set `SIMPLECUT_USER_DATA` to use another folder (used by the tests; also works a
 
 ## Third-party components
 
-FFmpeg (LGPL/GPL builds via `ffmpeg-static`), whisper.cpp (MIT) and its `ggml-base.en` model
-(MIT, from the Whisper project), Electron, React, Zustand, lucide icons, react-resizable-panels.
+FFmpeg (LGPL/GPL builds via `ffmpeg-static`), whisper.cpp (MIT) and its `ggml-base.en` and
+`ggml-small.en` models (MIT, from the Whisper project), Electron, React, Zustand, lucide icons, react-resizable-panels.
 
 ## Known limitations
 
 - HDR (HLG/PQ) footage is not tone-mapped yet; it previews and exports as SDR-tagged.
 - The bundled `ffprobe-static` is an older FFmpeg 4.0 build; it reads all supported formats, but
   very new codecs may report less detail.
-- Auto captions are English only (the English model is the most accurate at this size).
+- Auto captions and Transcribe are English only (the English models are the most accurate at
+  their size).
+- Subtitles don't move by themselves while you edit: press **Re-sync** after editing (it's
+  instant). Re-sync replaces the captions track, so words you changed on caption clips are
+  lost; fix the `.srt` instead and they're kept.
 - A smooth zoom is magnified from the picture rendered at its smaller size in the export, so the
   zoomed-in end is a touch softer than a fixed punch-in of the same amount.
 - Reverse makes a copy of the part of the file it reverses (high quality), which uses disk space

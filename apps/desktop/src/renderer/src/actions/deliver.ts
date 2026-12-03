@@ -1,4 +1,4 @@
-import { FORMATS, captionsToSrt, captionsTrack, chapterList, clipsOnTrack, type ProjectDoc, type Range } from '@simplecut/core';
+import { FORMATS, captionsToSrt, captionsTrack, chapterList, clipsOnTrack, timelineCaptions, transcriptText, type ProjectDoc, type Range } from '@simplecut/core';
 import { api } from '../lib/api';
 import { clipImagesFor } from '../render/picture';
 import { getPlayhead } from '../state/playhead';
@@ -65,4 +65,14 @@ export async function exportSrtCmd(): Promise<void> {
   if (!out) return;
   await api.project.write(out, captionsToSrt(tl));
   toast('Captions saved as .srt.');
+}
+
+/** Saves the captions track as a readable transcript (.txt, in paragraphs). */
+export async function exportTranscriptCmd(): Promise<void> {
+  const captions = timelineCaptions(getDoc().timeline);
+  if (!captions.length) return toast('There are no captions yet. Use Auto captions or Turn on subtitles first.');
+  const out = await api.dialogs.saveFile({ title: 'Save transcript', defaultName: `${baseName()} transcript.txt`, filters: [{ name: 'Text', extensions: ['txt'] }] });
+  if (!out) return;
+  await api.project.write(out, transcriptText(captions));
+  toast('Transcript saved as .txt.');
 }

@@ -32,6 +32,8 @@ export * from './text/text';
 export * from './audio/silence';
 export * from './color/grade';
 export * from './captions/captions';
+export * from './captions/subtitles';
+export * from './captions/models';
 
 export * from './export/encoders';
 export * from './export/buildExport';
