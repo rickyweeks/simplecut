@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, normalize } from 'node:path';
 import { BrowserWindow, Menu, app, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { IMPORT_EXTENSIONS, PROJECT_EXTENSION, type MediaInfo, type MediaItem } from '@simplecut/core';
-import { IPC, type ConfirmOptions, type ExportStartRequest, type FrameRequest, type LoudnessRequest, type SilenceRequest, type TranscribeRequest } from '../shared/api';
-import { cancelCaptions, downloadModel, modelStatus, transcribe } from './captions';
+import { IPC, type ConfirmOptions, type ExportStartRequest, type FrameRequest, type LoudnessRequest, type SilenceRequest, type TranscribeFileRequest, type TranscribeRequest } from '../shared/api';
+import { cancelCaptions, downloadModel, modelStatus, transcribe, transcribeFile } from './captions';
 import { encoderDetector, encoderInfo } from './encoders';
 import { cancelExport, grabFrame, measureLoudness, startExport } from './exporter';
 import { binariesPresent, killAll } from './ffmpeg';
@@ -153,9 +153,10 @@ function registerIpc(): void {
   ipcMain.handle(IPC.mediaSilences, (_e, req: SilenceRequest) => detectSilences(req.path, req.startSec, req.durationSec, req.settings));
   ipcMain.handle(IPC.mediaColorSamples, (_e, path: string, times: number[]) => colorSamples(path, times));
   ipcMain.handle(IPC.mediaReadLut, (_e, path: string) => readLut(path));
-  ipcMain.handle(IPC.captionsStatus, () => modelStatus());
-  ipcMain.handle(IPC.captionsDownload, (e) => downloadModel((p) => e.sender.send(IPC.captionsProgress, p)));
+  ipcMain.handle(IPC.captionsStatus, (_e, model?: string) => modelStatus(model));
+  ipcMain.handle(IPC.captionsDownload, (e, model?: string) => downloadModel(model, (p) => e.sender.send(IPC.captionsProgress, p)));
   ipcMain.handle(IPC.captionsTranscribe, (e, req: TranscribeRequest) => transcribe(req, (p) => e.sender.send(IPC.captionsProgress, p)));
+  ipcMain.handle(IPC.captionsTranscribeFile, (e, req: TranscribeFileRequest) => transcribeFile(req, (p) => e.sender.send(IPC.captionsProgress, p)));
   ipcMain.handle(IPC.captionsCancel, () => cancelCaptions());
   ipcMain.handle(IPC.exportFrame, (_e, req: FrameRequest) => grabFrame(req));
 
@@ -164,6 +165,10 @@ function registerIpc(): void {
   ipcMain.handle(IPC.exportCancel, () => cancelExport());
 
   ipcMain.on(IPC.shellShowItem, (_e, path: string) => shell.showItemInFolder(path));
+  // Text files only: never a way for the UI to launch programs.
+  ipcMain.on(IPC.shellOpenTranscript, (_e, path: string) => {
+    if (typeof path === 'string' && /\.(txt|srt)$/i.test(path)) void shell.openPath(normalize(path));
+  });
   ipcMain.on(IPC.appSetTitle, (_e, title: string) => win?.setTitle(title));
   ipcMain.on(IPC.appConfirmClose, () => {
     allowClose = true;

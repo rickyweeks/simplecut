@@ -3,6 +3,8 @@ import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panel
 import { startMusicWatcher } from './actions/music';
 import { handleCloseRequest, importPaths, openProjectPath, startAutosave, startTitleSync } from './actions/project';
 import { TooltipLayer, Toasts } from './components/common';
+import { ContextMenuHost } from './components/ContextMenu';
+import { TranscribeDialog } from './components/Transcribe';
 import { ExportDialog, RecoveryDialog, RelinkDialog, SettingsDialog, ShortcutSheet } from './components/Dialogs';
 import { Inspector } from './components/Inspector';
 import { CaptionsDialog, PasteAttributesDialog, Tutorial } from './components/MoreDialogs';
@@ -104,6 +106,8 @@ export function App() {
       {dialog === 'settings' && <SettingsDialog />}
       {dialog === 'pasteAttributes' && <PasteAttributesDialog />}
       {dialog === 'captions' && <CaptionsDialog />}
+      {dialog === 'transcribe' && <TranscribeDialog />}
+      <ContextMenuHost />
       <Tutorial />
       {shortcuts && <ShortcutSheet />}
       <Toasts />

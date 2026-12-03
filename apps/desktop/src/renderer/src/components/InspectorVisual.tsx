@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, Captions, Clipboard, Film, RotateCcw, Smartphone, Sparkles, Undo2, Wand2, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, Captions, Clipboard, Eye, EyeOff, Film, RefreshCw, RotateCcw, Smartphone, Sparkles, Undo2, Wand2, X } from 'lucide-react';
 import {
   CAPTION_STYLES,
   DEFAULT_GRADE,
@@ -23,7 +23,8 @@ import {
   type Timeline,
 } from '@simplecut/core';
 import { openCaptions, setCaptionStyle, useCaptionJob } from '../actions/captions';
-import { copyChaptersCmd, exportFrameCmd, exportSrtCmd } from '../actions/deliver';
+import { copyChaptersCmd, exportFrameCmd, exportSrtCmd, exportTranscriptCmd } from '../actions/deliver';
+import { setSubtitlesVisible, turnOnSubtitles } from '../actions/transcribe';
 import { findSilences } from '../actions/silences';
 import {
   applyPip,
@@ -334,10 +335,36 @@ export function YouTubeSection({ tl, onShorts }: { tl: Timeline; onShorts: (on: 
           <button type="button" className="btn" onClick={() => void openCaptions()} data-testid="auto-captions">
             <Captions size={13} /> {captionCount ? 'Redo captions' : 'Auto captions'}
           </button>
-          {captionCount > 0 && (
-            <button type="button" className="btn ghost" onClick={() => void exportSrtCmd()} data-tip="Save the captions as subtitles to upload to YouTube">
-              .srt
+        </div>
+      </Row>
+      <Row label="Subtitles" tip="Subtitles from your transcripts (Media bin → right-click → Transcribe), lined up with your edit">
+        <div className="actions tight">
+          {captionCount === 0 ? (
+            <button type="button" className="btn" onClick={() => void turnOnSubtitles()} data-testid="subtitles-on">
+              <Captions size={13} /> Turn on subtitles
             </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={`btn${track?.hidden ? '' : ' on'}`}
+                onClick={() => setSubtitlesVisible(!!track?.hidden)}
+                aria-pressed={!track?.hidden}
+                data-tip={track?.hidden ? 'Show the captions track on the video' : 'Hide the captions track (they stay on the timeline)'}
+                data-testid="subtitles-toggle"
+              >
+                {track?.hidden ? <EyeOff size={13} /> : <Eye size={13} />} {track?.hidden ? 'Off' : 'On'}
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void turnOnSubtitles()}
+                data-tip="Line the subtitles up with your edit again, from each file's transcript. Replaces the captions track."
+                data-testid="subtitles-resync"
+              >
+                <RefreshCw size={13} /> Re-sync
+              </button>
+            </>
           )}
         </div>
       </Row>
@@ -350,6 +377,18 @@ export function YouTubeSection({ tl, onShorts }: { tl: Timeline; onShorts: (on: 
               </option>
             ))}
           </select>
+        </Row>
+      )}
+      {captionCount > 0 && (
+        <Row label="Save as" tip="Save the captions as a file">
+          <div className="actions tight">
+            <button type="button" className="btn ghost" onClick={() => void exportSrtCmd()} data-tip="Subtitles (.srt) to upload to YouTube">
+              .srt
+            </button>
+            <button type="button" className="btn ghost" onClick={() => void exportTranscriptCmd()} data-tip="A readable transcript (.txt), in paragraphs" data-testid="export-transcript">
+              .txt
+            </button>
+          </div>
         </Row>
       )}
       <Row label="Chapters" tip="Markers ticked as chapters become YouTube timestamps for your description">

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Captions, CheckCircle2, ClipboardPaste, Download, GraduationCap, X } from 'lucide-react';
-import { ATTRIBUTE_LABELS, CAPTION_STYLES, attributeSources, availableAttributes, captionText, markedRange, type AttributeGroup } from '@simplecut/core';
-import { cancelCaptionJob, createCaptions, downloadModel, setCaptionStyle, useCaptionJob } from '../actions/captions';
+import { ATTRIBUTE_LABELS, CAPTION_STYLES, SPEECH_MODELS, attributeSources, availableAttributes, captionText, markedRange, type AttributeGroup } from '@simplecut/core';
+import { cancelCaptionJob, createCaptions, downloadModel, setCaptionStyle, setSpeechModel, useCaptionJob } from '../actions/captions';
 import { pasteAttributesCmd } from '../actions/visual';
 import { useProject } from '../state/project';
 import { useSource } from '../state/source';
 import { useUi } from '../state/ui';
 import { renderText } from '../text/renderText';
 import { Modal, formatBytes } from './common';
+import { SpeechModelPicker } from './Transcribe';
 
 const close = () => useUi.getState().set({ dialog: null });
 
@@ -77,6 +78,7 @@ function captionPreview(styleId: string): string {
 
 export function CaptionsDialog() {
   const job = useCaptionJob();
+  const speechModel = useUi((s) => s.prefs.speechModel);
   const marked = useProject((s) => markedRange(s.doc.timeline));
   const busy = job.stage === 'downloading' || job.stage === 'audio' || job.stage === 'transcribe';
   const percent = job.fraction != null ? Math.round(job.fraction * 100) : null;
@@ -94,11 +96,13 @@ export function CaptionsDialog() {
           </button>
         ))}
       </div>
+      <SpeechModelPicker disabled={busy} onChange={setSpeechModel} />
       {job.stage === 'needsModel' && (
         <div className="callout">
           <Download size={16} />
           <div>
-            Captions need a one-time download of the English speech model ({formatBytes(job.modelBytes)}) from the official whisper.cpp repository. It stays on this PC for next time.
+            {SPEECH_MODELS[speechModel].name} captions need a one-time download of the English speech model ({formatBytes(job.modelBytes)}) from the official whisper.cpp repository. It stays on
+            this PC for next time.
           </div>
         </div>
       )}
